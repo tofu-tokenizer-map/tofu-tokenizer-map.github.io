@@ -67,8 +67,9 @@ The tokenizer in the page is our own JavaScript, so we check it against the real
 
 ```bash
 cd scripts
-npm install            # once
-pip install tokenizers # once
+npm install                  # once
+pip install tokenizers       # once
+python3 build_hf_vocab.py    # once: downloads the five Hugging Face tokenizer.json files into scripts/hf_cache/
 ```
 
 | Command | What it checks |
