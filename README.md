@@ -1,26 +1,37 @@
 # T▯FU: Tokens or Fragments of UTF-8
 
-A website that shows, for every character in Unicode, whether a tokenizer keeps it as one token or breaks it into pieces of bytes.
+See which characters a tokenizer really knows. TOFU shows, for every character in Unicode, whether a tokenizer keeps it as one token or breaks it into pieces of bytes.
 
 **[Open the site](https://tofu-tokenizer-map.github.io/)** · **[Watch the demo video](https://tofu-tokenizer-map.github.io/video)** · Paper: under review at NAACL 2027 System Demonstrations
 
 ![The byte map of all of Unicode for GPT-4o](assets/bytemap.png)
 
-## What is this
+## Why TOFU
 
-Tokenizers like the ones in GPT-4 or Llama can encode any text, because they work on UTF-8 bytes. But that does not mean every character is treated the same.
+**Background.** A tokenizer decides how a language model sees text. Most LLMs today use byte-level BPE: the text is turned into UTF-8 bytes, and byte sequences that show up often are merged into tokens. This means any text can be encoded.
 
-Some characters are in the vocabulary as **one whole token**. The rest are spelled out with **fragments**, which are pieces of the character's bytes that mean nothing on their own. Most Chinese characters are 3 bytes in UTF-8, so one character can cost 1, 2 or 3 tokens depending on the tokenizer.
+**Problem.** It does not mean every character gets a token of its own. Outside ASCII a character is 2 to 4 bytes, and whether those bytes end up as one token depends on how often the tokenizer saw them in its training data. Characters it rarely saw are left as **fragments**: pieces of bytes that are not characters and mean nothing alone.
 
-Existing tools show you how one piece of text gets split. TOFU shows the other side: the whole vocabulary, laid out character by character, so you can see which scripts a tokenizer was built for.
+Take the sentence 今天天气很好😂 ("the weather is nice today"):
 
-A few things you can see with it:
+| Tokenizer | Tokens | What happens |
+|---|---|---|
+| GPT-2 (`r50k_base`) | 12 | only the two 天 are whole characters, the rest is fragments |
+| GPT-4 (`cl100k_base`) | 10 | still splits 气, 很 and the emoji |
+| GPT-4o (`o200k_base`) | 5 | no fragments, every token is made of complete characters |
 
-- In GPT-4 (`cl100k_base`), only 549 of the 20,992 characters in the main Han block are one token. That is 2.6%.
-- In GPT-4o the number is 12.0%, in Qwen3 it is 40.5%, in Gemma 3 it is 45.0%.
-- Llama 3.1 keeps 55.5% of Devanagari as whole tokens but only 6.2% of Bengali.
+Existing tools show how one piece of text gets split, or give statistics over a corpus. They do not answer a simpler question: **which characters does a vocabulary actually contain as whole tokens, and how are the others split?**
 
-The name: "tofu" is what people call the empty box ▯ that shows up when a font is missing a character.
+**Solution.** TOFU answers that straight from the vocabulary. It lays out every Unicode block by its UTF-8 bytes and marks each character as whole or split, so you can see at a glance which scripts a tokenizer was built for. It comes with 8 tokenizers and you can load your own.
+
+**What we found with it.**
+
+- Coverage follows language priorities more than vocabulary size. Llama 3.1 keeps 55.5% of Devanagari as whole tokens but only 6.2% of Bengali.
+- For Chinese, GPT-4 has only 549 of the 20,992 characters in the main Han block as one token (2.6%). GPT-4o has 12.0%, Qwen3 40.5%, Gemma 3 45.0%.
+- UTF-8 already gives non-Latin scripts more bytes. Some vocabularies add to that extra cost (GPT-4) and some absorb it (GPT-4o).
+- The order of characters inside Unicode decides which Han characters share a byte prefix. Reordering the block gives small gains for small byte-level language models.
+
+The name: "tofu" is what people call the empty box ▯ that a font shows when it is missing a character.
 
 ## What you can do
 
