@@ -72,27 +72,6 @@ python3 -m http.server 8000
 
 It needs a local server because the page loads the vocabulary files with `fetch()`, which does not work from `file://`.
 
-## How we know the numbers are right
-
-The tokenizer in the page is our own JavaScript, so we check it against the real ones. Every check exits with an error if anything differs.
-
-```bash
-cd scripts
-npm install                  # once
-pip install tokenizers       # once
-python3 build_hf_vocab.py    # once: downloads the five Hugging Face tokenizer.json files into scripts/hf_cache/
-```
-
-| Command | What it checks |
-|---|---|
-| `node check_encoder.mjs` | Our encoder gives the same tokens as tiktoken, for the 3 OpenAI tokenizers |
-| `python3 check_hf.py` | Same, against the Hugging Face `tokenizers` library, for the other 5 |
-| `python3 check_map.py` | The byte map and coverage numbers match an independent recount in Python |
-| `node check_import.cjs` | Loading a `tokenizer.json` in the browser gives the same result as our build script |
-| `node check_pack.cjs` | The background worker builds the same vocabulary as the main thread |
-
-A character counts as "whole" when the tokenizer returns exactly one token for it on its own. This is the same rule the paper uses.
-
 ## Reproduce the paper's coverage figure
 
 The scripts and data behind Figure 4 are in [`scripts/paper/`](scripts/paper/). Its README says which files you need to download first.
@@ -105,7 +84,7 @@ docs/            the website, served as it is by GitHub Pages
   bpe.js         the tokenizer
   bytemap.js     the map and coverage counts
   *.json         one vocabulary file per tokenizer, plus the coverage data
-scripts/         build scripts and the checks above
+scripts/         build scripts and checks against the real tokenizers
   paper/         scripts and data for the paper's Figure 4
 assets/          screenshots for this README
 HANDOFF.md       notes for whoever hosts or extends the site
