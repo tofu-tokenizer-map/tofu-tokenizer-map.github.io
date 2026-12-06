@@ -1,64 +1,107 @@
 # T▯FU: Tokens or Fragments of UTF-8
 
-Formerly Byte Pair Lens. The repository now lives in the `tofu-tokenizer-map` organization; `byte-pair-lens.vercel.app` and internal names such as `bpl-data-v1` keep the old name.
+A website that shows, for every character in Unicode, whether a tokenizer keeps it as one token or breaks it into pieces of bytes.
 
-Interactive visualiser for how byte-level BPE tokenizers (GPT-2 / GPT-4 / GPT-4o) cut text into UTF-8 bytes and merges, with a vocabulary breakdown by script and a code-point coverage map for CJK.
+**[Open the site](https://tofu-tokenizer-map.github.io/)** · **[Watch the demo video](https://tofu-tokenizer-map.github.io/video)** · Paper: under review at NAACL 2027 System Demonstrations
 
-Everything runs client-side. No build step, no server.
+![The byte map of all of Unicode for GPT-4o](assets/bytemap.png)
 
-Live: https://tofu-tokenizer-map.github.io/ (deployed automatically from `master`).
+## What is this
 
-## Layout
+Tokenizers like the ones in GPT-4 or Llama can encode any text, because they work on UTF-8 bytes. But that does not mean every character is treated the same.
 
-```
-docs/                 the website (deploy this folder as-is)
-  index.html          single-file app: HTML + CSS + JS
-  r50k_base.json      GPT-2/3 vocab (50,256 tokens)
-  cl100k_base.json    GPT-4 vocab (100,256 tokens)
-  o200k_base.json     GPT-4o vocab (199,998 tokens)
-scripts/
-  build_vocab.py      regenerates the JSON files from tiktoken .tiktoken vocab files
-  check_encoder.mjs   asserts the in-browser BPE matches the reference encoder
-HANDOFF.md            notes for whoever hosts / extends the site
-```
+Some characters are in the vocabulary as **one whole token**. The rest are spelled out with **fragments**, which are pieces of the character's bytes that mean nothing on their own. Most Chinese characters are 3 bytes in UTF-8, so one character can cost 1, 2 or 3 tokens depending on the tokenizer.
 
-## Run locally
+Existing tools show you how one piece of text gets split. TOFU shows the other side: the whole vocabulary, laid out character by character, so you can see which scripts a tokenizer was built for.
 
-Any static server works; `fetch()` of the JSON files needs http(s), not `file://`.
+A few things you can see with it:
 
-```
-cd docs && python3 -m http.server 8000
+- In GPT-4 (`cl100k_base`), only 549 of the 20,992 characters in the main Han block are one token. That is 2.6%.
+- In GPT-4o the number is 12.0%, in Qwen3 it is 40.5%, in Gemma 3 it is 45.0%.
+- Llama 3.1 keeps 55.5% of Devanagari as whole tokens but only 6.2% of Bengali.
+
+The name: "tofu" is what people call the empty box ▯ that shows up when a font is missing a character.
+
+## What you can do
+
+| Tab | What it shows |
+|---|---|
+| **Byte map** | Every character placed by its UTF-8 bytes. Blue means one whole token, grey means split. It opens on all of Unicode. Click a script to zoom in until one square is one character. Type a character or a code point in the search box to jump to it. |
+| **Tokenize** | Type any text and see each token with its id and bytes. Fragments are highlighted. Below it you can browse the vocabulary by script and see how any token was built from merges. |
+| **Coverage** | One table of script × tokenizer with the share of whole tokens. Pick a script to see its characters in order of frequency, coloured by how they split. Downloads as CSV. |
+| **Compare** | The same text through up to four tokenizers, side by side. |
+
+![The Han block in GPT-4, one square per character](assets/han.png)
+
+## Tokenizers
+
+| Shown as | Official name | Vocabulary |
+|---|---|---|
+| GPT-2/3 | `r50k_base` | 50k |
+| GPT-4 | `cl100k_base` | 100k |
+| GPT-4o | `o200k_base` | 200k |
+| Llama 3.1 | `meta-llama/Llama-3.1-8B` | 128k |
+| Qwen3 | `Qwen/Qwen3-8B` | 152k |
+| DeepSeek-V3 | `deepseek-ai/DeepSeek-V3` | 129k |
+| Gemma 3 | `google/gemma-3-4b-it` | 262k |
+| Mistral v0.3 | `mistralai/Mistral-7B-v0.3` | 33k |
+
+You can also load your own: click **Your tokenizer.json** and pick a Hugging Face `tokenizer.json` file. It is read in your browser and is not uploaded anywhere.
+
+## Run it locally
+
+Everything runs in the browser. There is no build step and no server code.
+
+```bash
+git clone https://github.com/tofu-tokenizer-map/tofu-tokenizer-map.github.io
+cd tofu-tokenizer-map.github.io/docs
+python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-## Vocab JSON format
+It needs a local server because the page loads the vocabulary files with `fetch()`, which does not work from `file://`.
 
-```json
-{"name": "cl100k_base",
- "cats": ["single ASCII byte", "partial-UTF-8 / byte fragment", ...],
- "cat":  [0, 0, 0, ..., 12, 3],      // category index per token, by rank
- "tokens": ["IQ==", "Ig==", ...]}    // base64 of each token's raw bytes, by rank
-```
+## How we know the numbers are right
 
-Rank order is merge order, so `tokens[i]` is token id `i`.
+The tokenizer in the page is our own JavaScript, so we check it against the real ones. Every check exits with an error if anything differs.
 
-## Regenerate / verify
-
-```
+```bash
 cd scripts
-npm install                      # pulls gpt-tokenizer, which bundles the .tiktoken files
-python3 build_vocab.py node_modules/gpt-tokenizer/data ../docs
-node check_encoder.mjs           # expect N/N match for all three
+npm install            # once
+pip install tokenizers # once
 ```
 
-## What it shows
+| Command | What it checks |
+|---|---|
+| `node check_encoder.mjs` | Our encoder gives the same tokens as tiktoken, for the 3 OpenAI tokenizers |
+| `python3 check_hf.py` | Same, against the Hugging Face `tokenizers` library, for the other 5 |
+| `python3 check_map.py` | The byte map and coverage numbers match an independent recount in Python |
+| `node check_import.cjs` | Loading a `tokenizer.json` in the browser gives the same result as our build script |
+| `node check_pack.cjs` | The background worker builds the same vocabulary as the main thread |
 
-- **Byte map** (first tab): every Unicode character laid out by its UTF-8 bytes. Opens on the whole of Unicode, one square per 64 characters, with the main scripts outlined; click to zoom into a block where one square is one character. Blue = one whole token, grey = split into bytes. Hover for the exact split, click to pin.
-- **Tokenize:** token strip with id and bytes for each token, byte fragments highlighted; the vocabulary by script; a searchable vocabulary with the merge tree of any token.
-- **Coverage:** script × tokenizer table (every character, the 1,000 most frequent, tokens per character) with CSV export, and a frequency curve per script.
-- **Compare:** the same text through up to four tokenizers.
+A character counts as "whole" when the tokenizer returns exactly one token for it on its own. This is the same rule the paper uses.
 
-## Vocabulary sources
+## Reproduce the paper's coverage figure
+
+The scripts and data behind Figure 4 are in [`scripts/paper/`](scripts/paper/). Its README says which files you need to download first.
+
+## What is in the repo
+
+```
+docs/            the website, served as it is by GitHub Pages
+  index.html     the whole app: HTML, CSS and JavaScript in one file
+  bpe.js         the tokenizer
+  bytemap.js     the map and coverage counts
+  *.json         one vocabulary file per tokenizer, plus the coverage data
+scripts/         build scripts and the checks above
+  paper/         scripts and data for the paper's Figure 4
+assets/          screenshots for this README
+HANDOFF.md       notes for whoever hosts or extends the site
+```
+
+Anything merged to `master` goes live at https://tofu-tokenizer-map.github.io/ within a minute or two.
+
+## Where the vocabularies come from
 
 | File | Tokenizer | Source | Licence |
 |---|---|---|---|
@@ -69,15 +112,33 @@ node check_encoder.mjs           # expect N/N match for all three
 | `gemma3` | Gemma 3 | `google/gemma-3-4b-it` (byte-identical copy from `unsloth/gemma-3-4b-it`; all Gemma 3 sizes share this file) | Gemma Terms of Use |
 | `mistral-v0.3` | Mistral v0.3 | `mistralai/Mistral-7B-v0.3` | Apache-2.0 |
 
-Each vocab file's `source` field records the repo it was built from and a sha256 prefix of the `tokenizer.json`. When the official repo is gated, `build_hf_vocab.py` downloads a public copy and refuses it unless its git object id equals the official file's (the hub publishes that id even for gated repos). Check the Llama, Gemma and DeepSeek licence terms before redistributing.
+Each vocabulary file has a `source` field with the repository it was built from and a sha256 prefix of the `tokenizer.json`. When the official repository is gated, `build_hf_vocab.py` downloads a public copy and refuses it unless its git object id equals the official file's.
+
+## Cite
+
+The paper is under review. Until it is out, please cite it like this:
+
+```bibtex
+@misc{liang2026tofu,
+  title  = {TOFU: Tokens or Fragments of UTF-8? Inspecting Tokenizer Vocabularies at the Byte Level},
+  author = {Liang, Junhong and Pan, Ethan and Huang, Yizhan and Sivapiromrat, Sanhanat and Koto, Fajri and Zhou, Ej},
+  year   = {2026},
+  note   = {Under review at NAACL 2027 System Demonstrations},
+  url    = {https://tofu-tokenizer-map.github.io/}
+}
+```
 
 ## Licence
 
-Code: MIT. The vocabulary files keep their own licences; copies and the required notices are in [`docs/licenses/`](docs/licenses/) (also served with the site):
+The code is MIT. The vocabulary files keep their own licences. Copies and the required notices are in [`docs/licenses/`](docs/licenses/) and are also served with the site:
 
 - Llama 3.1: Llama 3.1 Community License ("Built with Llama" is shown in the page footer)
 - Gemma 3: Gemma Terms of Use, including the use restrictions in Section 3.2
 - DeepSeek-V3: DeepSeek License Agreement, including the use-based restrictions in Attachment A
 - Qwen3, Mistral 7B v0.3: Apache-2.0
-- Logos in `docs/logos.js`: Meta, Qwen, DeepSeek, Google and Mistral AI marks from [Simple Icons](https://simpleicons.org) (CC0-1.0); the marks belong to their owners and only identify each tokenizer.
 - r50k_base, cl100k_base, o200k_base: from [tiktoken](https://github.com/openai/tiktoken) (MIT), redistributed via the `gpt-tokenizer` npm package
+- Logos in `docs/logos.js`: Meta, Qwen, DeepSeek, Google and Mistral AI marks from [Simple Icons](https://simpleicons.org) (CC0-1.0). The marks belong to their owners and only identify each tokenizer.
+
+Check the Llama, Gemma and DeepSeek licence terms before you redistribute their files.
+
+TOFU was called Byte Pair Lens before. Some internal names still use the old one.
