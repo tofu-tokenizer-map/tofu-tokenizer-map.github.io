@@ -36,8 +36,8 @@ ul{color:var(--muted);padding-left:18px;margin:10px 0 0}
 
   <div id="need" hidden>
     <p>For the TOFU team. The numbers are not public: paste the team's dashboard link once and this browser will remember it.</p>
-    <form id="f"><input id="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://cloud.umami.is/share/…" aria-label="Dashboard link"><button>Save</button></form>
-    <p id="err" hidden>That is not a dashboard link. It starts with https://cloud.umami.is/share/</p>
+    <form id="f"><input id="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://….goatcounter.com/?access-token=…" aria-label="Dashboard link"><button>Save</button></form>
+    <p id="err" hidden>That is not a dashboard link. It looks like https://name.goatcounter.com/?access-token=…</p>
   </div>
 
   <p>What the site counts:</p>
@@ -51,7 +51,7 @@ ul{color:var(--muted);padding-left:18px;margin:10px 0 0}
 <script>
 (function(){
   // The dashboard link is the key to the numbers, so it is not in the source of this site: each team member pastes it once.
-  const KEY='tofu-stats-link', OK=/^https:\/\/cloud\.umami\.is\/share\/[\w-]+/;
+  const KEY='tofu-stats-link', OK=/^https:\/\/[a-z0-9-]+\.goatcounter\.com\/?\?(.*&)?access-token=[\w-]+/i;
   const $=s=>document.querySelector(s);
   let link=null; try{link=localStorage.getItem(KEY);}catch(e){}
   const show=()=>{const ok=!!link&&OK.test(link);$('#have').hidden=!ok;$('#need').hidden=ok;return ok;};
