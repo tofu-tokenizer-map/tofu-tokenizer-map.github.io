@@ -490,6 +490,36 @@ svapnaṃ ca vidyud abhraṃ ca evaṃ draṣṭavyaṃ saṃskṛtam" title="Th
 (function(){
 const $=s=>document.querySelector(s);
 const TOKCOL=['t1','t2','t3','t4','t5'];
+/* ---- Visit statistics ----
+   Counts visits with Umami (https://umami.is): no cookies, nothing is stored on this device, no personal data.
+   It sends one page view per visit, and the name of a tab, tokenizer or feature the first time it is used.
+   It never sends the text typed, a character looked up, or anything about a file that is loaded.
+   Off until STATS.id is set, off anywhere but the live site, and off when the browser asks not to be tracked.
+   The numbers are not shown on the site; the team reads them at /stats. */
+const STATS={id:'0cc0f744-a956-474b-8686-e71c5c279fc9',src:'https://cloud.umami.is/script.js',host:'tofu-tokenizer-map.github.io'};
+const Stats=(function(){
+  const sent=new Set(), wait=[]; let ready=false;
+  const quiet=navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl===true;
+  const on=!!STATS.id&&location.hostname===STATS.host&&!quiet&&!navigator.webdriver&&window.self===window.top;
+  const send=(name,data)=>{try{window.umami.track(name,data);}catch(e){}};
+  if(on){
+    // every request goes through here: the address is always "/", so the #... part (it can hold a character) never leaves
+    window.tofuStats=(type,payload)=>{
+      payload.url='/'; payload.title='TOFU';
+      try{payload.referrer=document.referrer?new URL(document.referrer).origin:'';}catch(e){payload.referrer='';}
+      return payload;
+    };
+    const el=document.createElement('script'); el.defer=true; el.src=STATS.src;
+    Object.assign(el.dataset,{websiteId:STATS.id,autoTrack:'false',doNotTrack:'true',excludeSearch:'true',excludeHash:'true',domains:STATS.host,beforeSend:'tofuStats'});
+    el.onload=()=>{ready=true;try{window.umami.track();}catch(e){}wait.splice(0).forEach(a=>send(...a));};
+    (window.requestIdleCallback||setTimeout)(()=>document.head.append(el)); // after the page is up, and never in its way
+  }
+  // name: what was used. value: one of our own labels (a tab, a tokenizer, a script), never anything the visitor wrote.
+  return {use(name,value){
+    if(!on)return; const k=name+'|'+(value||''); if(sent.has(k))return; sent.add(k);
+    const a=[name,value?{name:String(value).slice(0,60)}:undefined]; ready?send(...a):wait.push(a);
+  }};
+})();
 /* official name of each tokenizer: the tiktoken encoding, or the Hugging Face repository the tokenizer.json comes from (scripts/build_hf_vocab.py) */
 const OFFICIAL={'r50k_base':'r50k_base','cl100k_base':'cl100k_base','o200k_base':'o200k_base','llama3.1':'meta-llama/Llama-3.1-8B','qwen3':'Qwen/Qwen3-8B','deepseek-v3':'deepseek-ai/DeepSeek-V3','gemma3':'google/gemma-3-4b-it','mistral-v0.3':'mistralai/Mistral-7B-v0.3'};
 const cache={}; let V=null, curEnc='o200k_base', booted=false, tokDirty=true;
@@ -1090,6 +1120,7 @@ function openGroup(g){
   const {cell,headH}=mapInfo; $('#mapscroll').scrollTop=headH+((g-(blk.lo>>6))*(cell+GAP))-40;
 }
 function setBlock(id){
+  if(id!=='overview')Stats.use('script',id);
   $('#blocksel').value=id; pinned=null; $('#detail').classList.remove('pinned'); $('#detail').hidden=true; $('#mapscroll').scrollTop=0;
   drawMap(); writeHash();
 }
@@ -1109,6 +1140,7 @@ const SHORTB={...Object.fromEntries(OVLABEL),...Object.fromEntries(MORE),ascii:'
   const say=t=>{pick.innerHTML=`<p>${t}</p>`;pick.hidden=false;};
   const homeOf=cp=>{const b=ByteMap.blockOf(cp);return b?(ByteMap.FEATURED.find(q=>cp>=q.lo&&cp<=q.hi)||b):null;};
   function goChar(cp){
+    Stats.use('find-character');
     const b=homeOf(cp);
     if(!b){say(`${U(cp)} is not in any Unicode block.`);return;}
     if(!assignedBits()[cp]){say(`${U(cp)} is unassigned (${esc(b.name)}).`);return;}
@@ -1319,7 +1351,7 @@ $('#map').addEventListener('click',ev=>{
 $('#zoomseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const was=cellSize(true);mapZoom+=b.id==='zin'?3:-3;if(cellSize(true)===was){mapZoom-=b.id==='zin'?3:-3;return;}hideCard();drawMap();});
 $('#viewseg').addEventListener('click',e=>{
   const b=e.target.closest('button[data-v]');if(!b||b.dataset.v===mapView)return;
-  mapView=b.dataset.v;try{localStorage.setItem('bpl-view',mapView);}catch(err){}
+  mapView=b.dataset.v;try{localStorage.setItem('bpl-view',mapView);}catch(err){} Stats.use('map-view',mapView);
   $('#detail').hidden=true;$('#detail').innerHTML='';drawMap();if(pinned!==null){showDetail(pinned);placeCard();}writeHash();
 });
 let mapResizeT=null;
@@ -1522,7 +1554,7 @@ $('#covchips').addEventListener('click',e=>{const b=e.target.closest('button[dat
   else{covSel.push(id);covScript=id;}
   covApply();});
 $('#covchart').addEventListener('mousemove',covTip);$('#covchart').addEventListener('mouseleave',()=>covTip(null));
-$('#covcsv').addEventListener('click',async()=>{const a=document.createElement('a');a.href=await dataURL('coverage.csv');a.download='tofu-coverage.csv';document.body.append(a);a.click();a.remove();});
+$('#covcsv').addEventListener('click',async()=>{const a=document.createElement('a');a.href=await dataURL('coverage.csv');a.download='tofu-coverage.csv';document.body.append(a);a.click();a.remove();Stats.use('coverage-csv');});
 window.addEventListener('resize',()=>{if(V&&!$('#pane-cov').hidden&&COV&&FREQ){drawCovChart();drawBarcode();}});
 
 /* ---- Merge tree (vocab browser) ---- */
@@ -1589,7 +1621,7 @@ $('#ownfile').addEventListener('change',async e=>{
     const name='own:'+f.name.replace(/\.json$/i,''), label=f.name.replace(/\.json$/i,'');
     const {vocab,merges}=HFImport.convert(j,name,label+' (your file)');
     const v=BPE.load(vocab); if(merges)v.setMerges(merges);
-    cache[name]=Promise.resolve(v); ready[name]=v;
+    cache[name]=Promise.resolve(v); ready[name]=v; Stats.use('own-tokenizer');
     if(![...$('#encsel').options].some(o=>o.value===name)){
       const o=document.createElement('option'); o.value=name; o.textContent=`${label} (your file) · ${Math.round(v.bytes.length/1000)}k tokens`;
       $('#owngroup').insertBefore(o,$('#owngroup').lastElementChild);
@@ -1637,6 +1669,7 @@ $('#cmpsamples').addEventListener('click',e=>{const b=e.target.closest('button')
 const TABS=['map','tok','cov','cmp'];
 function currentTab(){return TABS.find(t=>!$('#pane-'+t).hidden)||'map';}
 function showTab(id,noHash){
+  Stats.use('tab',id);
   for(const t of TABS){$('#pane-'+t).hidden=t!==id;$('#tab-'+t).setAttribute('aria-selected',String(t===id));}
   if(id==='map')drawMap(); else{$('#detail').hidden=true;}
   if(booted&&id!=='map'&&id!=='cmp'&&!V){ // this tab needs the vocabulary that is still loading behind the map
@@ -1668,6 +1701,7 @@ function renderV(){
   if(!$('#detail').hidden&&!$('#pane-map').hidden&&mapInfo&&!mapInfo.overview&&lastCp!==null)showDetail(lastCp);
 }
 async function switchEnc(enc){
+  Stats.use('tokenizer',enc.startsWith('own:')?'own file':enc); // never the name of a visitor's file
   const seq=++switchSeq; booted=true; curEnc=enc; V=ready[enc]||null; $('#encsel').value=enc; renderPickers();
   const lite=!!bitsFor(enc);
   if(lite){drawMap();showPinned();}
@@ -1683,7 +1717,8 @@ async function switchEnc(enc){
   }finally{if(blocking)Loader.release();}
 }
 $('#input').addEventListener('input',render);
-$('#samples').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#input').value=b.dataset.s;delete $('#input').dataset.sized;fitInput();render();});
+$('#input').addEventListener('input',()=>Stats.use('own-text')); // that someone typed, never what
+$('#samples').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Stats.use('example',b.textContent.trim());$('#input').value=b.dataset.s;delete $('#input').dataset.sized;fitInput();render();});
 $('#encsel').addEventListener('change',e=>{if(e.target.value==='__upload'){e.target.value=curEnc;$('#ownfile').click();return;}pickEnc(e.target.value);});
 $('#q').addEventListener('input',()=>{page=0;renderTable();});
 $('#catsel').addEventListener('change',()=>{page=0;renderTable();});
