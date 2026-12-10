@@ -491,33 +491,33 @@ svapnaṃ ca vidyud abhraṃ ca evaṃ draṣṭavyaṃ saṃskṛtam" title="Th
 const $=s=>document.querySelector(s);
 const TOKCOL=['t1','t2','t3','t4','t5'];
 /* ---- Visit statistics ----
-   Counts visits with GoatCounter (https://www.goatcounter.com): no cookies, nothing is stored on this device, no
-   personal data. No outside script is loaded: the page asks GoatCounter for a 1 pixel image, and the address of
-   that image says what happened. It sends one page view per visit, and the name of a tab, tokenizer or feature
-   the first time it is used. It never sends the text typed, a character looked up, or anything about a file that
-   is loaded. Off until STATS.code is set, off anywhere but the live site, off for automated browsers, and off
-   when the browser asks not to be tracked. The numbers are not shown on the site; the team reads them at /stats. */
-const STATS={code:'',host:'tofu-tokenizer-map.github.io'};
+   Counts visits with Umami (https://umami.is): no cookies, nothing is stored on this device, no personal data.
+   It sends one page view per visit, and the name of a tab, tokenizer or feature the first time it is used.
+   It never sends the text typed, a character looked up, or anything about a file that is loaded.
+   Off until STATS.id is set, off anywhere but the live site, and off when the browser asks not to be tracked.
+   The numbers are not shown on the site; the team reads them at /stats. */
+const STATS={id:'0cc0f744-a956-474b-8686-e71c5c279fc9',src:'https://cloud.umami.is/script.js',host:'tofu-tokenizer-map.github.io'};
 const Stats=(function(){
-  const sent=new Set();
+  const sent=new Set(), wait=[]; let ready=false;
   const quiet=navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl===true;
-  const on=!!STATS.code&&location.hostname===STATS.host&&!quiet&&!navigator.webdriver&&window.self===window.top;
-  // the parameters GoatCounter documents for /count: p path or event name, t title, r referrer, e event, s screen
-  function send(q){
-    try{
-      const u=new URLSearchParams(q); u.set('rnd',Math.random().toString(36).slice(2,8));
-      new Image().src=`https://${STATS.code}.goatcounter.com/count?${u}`;
-    }catch(e){}
+  const on=!!STATS.id&&location.hostname===STATS.host&&!quiet&&!navigator.webdriver&&window.self===window.top;
+  const send=(name,data)=>{try{window.umami.track(name,data);}catch(e){}};
+  if(on){
+    // every request goes through here: the address is always "/", so the #... part (it can hold a character) never leaves
+    window.tofuStats=(type,payload)=>{
+      payload.url='/'; payload.title='TOFU';
+      try{payload.referrer=document.referrer?new URL(document.referrer).origin:'';}catch(e){payload.referrer='';}
+      return payload;
+    };
+    const el=document.createElement('script'); el.defer=true; el.src=STATS.src;
+    Object.assign(el.dataset,{websiteId:STATS.id,autoTrack:'false',doNotTrack:'true',excludeSearch:'true',excludeHash:'true',domains:STATS.host,beforeSend:'tofuStats'});
+    el.onload=()=>{ready=true;try{window.umami.track();}catch(e){}wait.splice(0).forEach(a=>send(...a));};
+    (window.requestIdleCallback||setTimeout)(()=>document.head.append(el)); // after the page is up, and never in its way
   }
-  if(on)(window.requestIdleCallback||setTimeout)(()=>{ // after the page is up, and never in its way
-    let r=''; try{r=document.referrer?new URL(document.referrer).origin:'';}catch(e){} // the site a visitor came from, not the page
-    // the page is always "/": the #... part of the address (it can hold a character) never leaves
-    send({p:'/',t:'TOFU',r,s:[screen.width,screen.height,window.devicePixelRatio||1].join(',')});
-  });
   // name: what was used. value: one of our own labels (a tab, a tokenizer, a script), never anything the visitor wrote.
   return {use(name,value){
-    if(!on)return; const k=value?name+': '+String(value).slice(0,60):name; if(sent.has(k))return; sent.add(k);
-    send({p:k,t:k,e:'true'});
+    if(!on)return; const k=name+'|'+(value||''); if(sent.has(k))return; sent.add(k);
+    const a=[name,value?{name:String(value).slice(0,60)}:undefined]; ready?send(...a):wait.push(a);
   }};
 })();
 /* official name of each tokenizer: the tiktoken encoding, or the Hugging Face repository the tokenizer.json comes from (scripts/build_hf_vocab.py) */
