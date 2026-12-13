@@ -17,10 +17,7 @@ a{color:var(--fg);text-underline-offset:3px}
 .back{color:var(--muted);font-size:.92rem}
 p{color:var(--muted);margin:18px 0 0}
 form{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
-input{flex:1 1 320px;font:inherit;padding:9px 11px;border:1px solid var(--line);background:#fff;color:var(--fg);min-width:0}
 button{font:inherit;font-weight:600;padding:9px 16px;border:1px solid var(--fg);background:var(--fg);color:#fff;cursor:pointer}
-button.plain{background:#fff;color:var(--fg);font-weight:400;border-color:var(--line)}
-#err{color:#b3261e}
 ul{color:var(--muted);padding-left:18px;margin:10px 0 0}
 </style>
 </head>
@@ -29,16 +26,8 @@ ul{color:var(--muted);padding-left:18px;margin:10px 0 0}
   <h1>Visits</h1>
   <a class="back" href="../">← TOFU</a>
 
-  <div id="have" hidden>
-    <p>Opening the dashboard…</p>
-    <form onsubmit="return false"><button id="open">Open the dashboard</button><button id="forget" class="plain" type="button">Use another link</button></form>
-  </div>
-
-  <div id="need" hidden>
-    <p>For the TOFU team. The numbers are not public: paste the team's dashboard link once and this browser will remember it.</p>
-    <form id="f"><input id="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://cloud.umami.is/share/…" aria-label="Dashboard link"><button>Save</button></form>
-    <p id="err" hidden>That is not a dashboard link. It starts with https://cloud.umami.is/share/</p>
-  </div>
+  <p>For the TOFU team. Opening the dashboard…</p>
+  <form onsubmit="return false"><button id="open">Open the dashboard</button></form>
 
   <p>What the site counts:</p>
   <ul>
@@ -50,20 +39,11 @@ ul{color:var(--muted);padding-left:18px;margin:10px 0 0}
 </main>
 <script>
 (function(){
-  // The dashboard link is the key to the numbers, so it is not in the source of this site: each team member pastes it once.
-  const KEY='tofu-stats-link', OK=/^https:\/\/cloud\.umami\.is\/share\/[\w-]+/;
-  const $=s=>document.querySelector(s);
-  let link=null; try{link=localStorage.getItem(KEY);}catch(e){}
-  const show=()=>{const ok=!!link&&OK.test(link);$('#have').hidden=!ok;$('#need').hidden=ok;return ok;};
-  const go=()=>{location.href=link;};
-  $('#open').onclick=go;
-  $('#forget').onclick=()=>{try{localStorage.removeItem(KEY);}catch(e){}link=null;show();};
-  $('#f').onsubmit=e=>{
-    e.preventDefault(); const v=$('#link').value.trim();
-    if(!OK.test(v)){$('#err').hidden=false;return;}
-    link=v; try{localStorage.setItem(KEY,v);}catch(e){} show(); go();
-  };
-  if(show()&&!/[?&]stay\b/.test(location.search))setTimeout(go,600);
+  // The dashboard link. To close it, delete the share in Umami (website settings, Share), make a new one and put it here.
+  const LINK='https://cloud.umami.is/share/aOqfy7LlkVhzrRlJ';
+  const go=()=>{location.replace(LINK);};
+  document.querySelector('#open').onclick=go;
+  if(!/[?&]stay\b/.test(location.search))go(); // ?stay keeps this page open
 })();
 </script>
 </body>
